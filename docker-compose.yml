@@ -1,0 +1,53 @@
+version: '3.8'
+
+services:
+  mongodb:
+    image: mongo:6
+    container_name: finflow-notification-mongodb
+    environment:
+      MONGO_INITDB_DATABASE: notification_db
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_notification_data:/data/db
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.4.1
+    container_name: finflow-notification-zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+    ports:
+      - "2183:2181"
+
+  kafka:
+    image: confluentinc/cp-kafka:7.4.1
+    container_name: finflow-notification-kafka
+    environment:
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+    ports:
+      - "9094:9092"
+    depends_on:
+      - zookeeper
+
+  notification-service:
+    build: .
+    container_name: finflow-notification-service
+    ports:
+      - "8004:8004"
+    environment:
+      AUTH_SERVICE_URL: http://host.docker.internal:8001
+      PAYMENT_SERVICE_URL: http://host.docker.internal:8003
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      SERVICE_PORT: 8004
+    depends_on:
+      - kafka
+      - mongodb
+
+volumes:
+  mongodb_notification_data:
+
+networks:
+  default:
+    name: finflow-notification-network
